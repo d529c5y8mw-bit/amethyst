@@ -29,6 +29,7 @@ import com.vitorpamplona.amethyst.commons.account.AccountInfo
 import com.vitorpamplona.amethyst.commons.audio.AnonymizedResult
 import com.vitorpamplona.amethyst.commons.audio.VoicePreset
 import com.vitorpamplona.amethyst.commons.model.location.DeviceLocation
+import com.vitorpamplona.amethyst.commons.relayClient.PrivateRelayRouting
 import com.vitorpamplona.amethyst.commons.relays.health.RelayHealthStore
 import com.vitorpamplona.amethyst.commons.scheduledposts.ScheduledPostStore
 import com.vitorpamplona.amethyst.commons.service.ai.WritingAssistant
@@ -82,6 +83,7 @@ class AndroidAccountViewModelHost(
 
     override val relayHealth: RelayHealthStore get() = modules.relayLatencyMonitor.store
 
+    override val familyRouting: PrivateRelayRouting? get() = modules.familyRouting
     override val websocketBuilder: WebsocketBuilder get() = modules.websocketBuilder
 
     override val lnurlTransport: LnurlHttpTransport by lazy { OkHttpLnurlTransport(modules.roleBasedHttpClientBuilder::okHttpClientForMoney) }

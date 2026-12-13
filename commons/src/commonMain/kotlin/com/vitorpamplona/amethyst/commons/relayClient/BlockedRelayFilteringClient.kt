@@ -51,6 +51,7 @@ import com.vitorpamplona.quartz.nip01Core.relay.normalizer.NormalizedRelayUrl
  */
 class BlockedRelayFilteringClient(
     private val delegate: INostrClient,
+    private val privateRouting: PrivateRelayRouting? = null,
     private val blockedRelays: () -> Set<NormalizedRelayUrl>,
 ) : INostrClient by delegate {
     override fun subscribe(
@@ -58,22 +59,22 @@ class BlockedRelayFilteringClient(
         filters: Map<NormalizedRelayUrl, List<Filter>>,
         listener: SubscriptionListener?,
     ) {
-        delegate.subscribe(subId, filters.withoutBlocked(), listener)
+        delegate.subscribe(subId, (privateRouting?.subscriptionTargets(filters) ?: filters).withoutBlocked(), listener)
     }
 
     override fun count(
         subId: String,
         filters: Map<NormalizedRelayUrl, List<Filter>>,
     ) {
-        delegate.count(subId, filters.withoutBlocked())
+        delegate.count(subId, (privateRouting?.subscriptionTargets(filters) ?: filters).withoutBlocked())
     }
 
     override fun publish(
         event: Event,
         relayList: Set<NormalizedRelayUrl>,
     ) {
-        val blocked = blockedRelays()
-        delegate.publish(event, if (blocked.hitsNoneOf(relayList)) relayList else relayList - blocked)
+        val targets = publishTargets(relayList)
+        delegate.publish(event, targets)
     }
 
     // Overridden, not delegated: `by delegate` would hand the delegate the full relay list.
@@ -82,8 +83,14 @@ class BlockedRelayFilteringClient(
         eventJson: String,
         relayList: Set<NormalizedRelayUrl>,
     ) {
+        val targets = publishTargets(relayList)
+        delegate.publishRaw(event, eventJson, targets)
+    }
+
+    private fun publishTargets(relayList: Set<NormalizedRelayUrl>): Set<NormalizedRelayUrl> {
+        val targets = if (relayList.isEmpty()) relayList else privateRouting?.publishTargets() ?: relayList
         val blocked = blockedRelays()
-        delegate.publishRaw(event, eventJson, if (blocked.hitsNoneOf(relayList)) relayList else relayList - blocked)
+        return if (blocked.hitsNoneOf(targets)) targets else targets - blocked
     }
 
     private fun Map<NormalizedRelayUrl, List<Filter>>.withoutBlocked(): Map<NormalizedRelayUrl, List<Filter>> {

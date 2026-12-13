@@ -185,4 +185,37 @@ class BlockedRelayFilteringClientTest {
         client.subscribe("sub", mapOf(good to listOf(Filter()), blocked to listOf(Filter())), null)
         assertEquals(setOf(good), inner.subscribedFilters?.keys)
     }
+
+    @Test
+    fun privateRoutingOverridesPublicHintsForAllOperations() {
+        val inner = RecordingClient()
+        val routing = PrivateRelayRouting.fromSetting("wss://family.local/")
+        val client = BlockedRelayFilteringClient(inner, routing) { emptySet() }
+        val family = NormalizedRelayUrl("wss://family.local/")
+        val filter = Filter()
+        val hints = mapOf(good to listOf(filter), alsoGood to listOf(filter))
+        client.subscribe("sub", hints, null)
+        client.count("count", hints)
+        assertEquals(mapOf(family to listOf(filter)), inner.subscribedFilters)
+        assertEquals(inner.subscribedFilters, inner.countFilters)
+        client.publish(event(), hints.keys)
+        assertEquals(setOf(family), inner.publishedRelays)
+        inner.publishedRelays = null
+        client.publishRaw(event(), "{}", hints.keys)
+        assertEquals(setOf(family), inner.publishedRelays)
+        client.publish(event(), emptySet())
+        assertEquals(emptySet(), inner.publishedRelays)
+    }
+
+    @Test
+    fun invalidSettingsAndBlockedFamilyRelayNeverFallBackToPublicHints() {
+        for (setting in listOf("", "family.local", "wss://family.local/ ", blocked.url)) {
+            val inner = RecordingClient()
+            val client = BlockedRelayFilteringClient(inner, PrivateRelayRouting.fromSetting(setting)) { setOf(blocked) }
+            client.subscribe("sub", mapOf(good to listOf(Filter())), null)
+            client.publishRaw(event(), "{}", setOf(good))
+            assertEquals(emptyMap(), inner.subscribedFilters)
+            assertEquals(emptySet(), inner.publishedRelays)
+        }
+    }
 }

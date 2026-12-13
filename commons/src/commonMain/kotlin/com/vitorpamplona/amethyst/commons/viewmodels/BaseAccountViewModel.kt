@@ -373,6 +373,7 @@ open class BaseAccountViewModel(
         val newClient =
             BlockedRelayFilteringClient(
                 NostrClient(host.websocketBuilder, customScope, relayFrameDecoder()),
+                privateRouting = host.familyRouting,
                 blockedRelays = { account.blockedRelayList.flow.value },
             )
 

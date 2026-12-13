@@ -93,6 +93,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Amethyst"
 include(":amethyst")
+include(":family")
 include(":nappletHost")
 include(":benchmark")
 include(":baselineprofile")

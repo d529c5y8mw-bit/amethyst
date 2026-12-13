@@ -79,12 +79,14 @@ import com.vitorpamplona.amethyst.commons.nests.room.activity.NestBridge
 import com.vitorpamplona.amethyst.commons.privacylock.DataStorePrivacyLockSettings
 import com.vitorpamplona.amethyst.commons.relayClient.BlockedRelayFilteringClient
 import com.vitorpamplona.amethyst.commons.relayClient.CacheClientConnector
+import com.vitorpamplona.amethyst.commons.relayClient.PrivateRelayRouting
 import com.vitorpamplona.amethyst.commons.relayClient.RelayProxyClientConnector
 import com.vitorpamplona.amethyst.commons.relayClient.auth.AuthCoordinator
 import com.vitorpamplona.amethyst.commons.relayClient.diagnostics.BootRelayDiagnostics
 import com.vitorpamplona.amethyst.commons.relayClient.diagnostics.relayFrameDecoder
 import com.vitorpamplona.amethyst.commons.relayClient.event.EventFinderQueryState
 import com.vitorpamplona.amethyst.commons.relayClient.notify.NotifyCoordinator
+import com.vitorpamplona.amethyst.commons.relayClient.relaySocketBuilder
 import com.vitorpamplona.amethyst.commons.relayClient.reqCommand.RelaySubscriptionsCoordinator
 import com.vitorpamplona.amethyst.commons.relayClient.reqCommand.account.AccountSubscriptionRegistry
 import com.vitorpamplona.amethyst.commons.relayClient.speedLogger.RelaySpeedLogger
@@ -207,7 +209,6 @@ import com.vitorpamplona.quartz.nip01Core.relay.client.reqs.stats.RelayReqStats
 import com.vitorpamplona.quartz.nip01Core.relay.client.stats.RelayStats
 import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
 import com.vitorpamplona.quartz.nip01Core.relay.normalizer.NormalizedRelayUrl
-import com.vitorpamplona.quartz.nip01Core.relay.sockets.okhttp.BasicOkHttpWebSocket
 import com.vitorpamplona.quartz.nip01Core.relay.sockets.okhttp.SurgeDns
 import com.vitorpamplona.quartz.nip01Core.relay.sockets.okhttp.SurgeDnsStore
 import com.vitorpamplona.quartz.nip03Timestamp.okhttp.OkHttpBitcoinExplorer
@@ -769,12 +770,15 @@ class AppModules(
         }
     }
 
+    val familyRouting =
+        if (BuildConfig.FAMILY_MODE) PrivateRelayRouting.fromSetting(BuildConfig.FAMILY_RELAY) else null
+
     // Connects the INostrClient class with okHttp
     val websocketBuilder =
-        BasicOkHttpWebSocket.Builder(
+        relaySocketBuilder(
+            routing = familyRouting,
             httpClient = { url ->
-                val useTor = torEvaluatorFlow.shouldUseTorForRelay(url)
-                okHttpClientForRelays.getHttpClient(useTor)
+                okHttpClientForRelays.getHttpClient(torEvaluatorFlow.shouldUseTorForRelay(url))
             },
             // Don't dial Tor-routed relays until Tor's SOCKS port is up. Otherwise the
             // whole Tor-routed relay set is hammered with doomed dials against the dead
@@ -864,6 +868,7 @@ class AppModules(
             NostrClient(websocketBuilder, applicationIOScope, relayFrameDecoder()).let {
                 if (BuildConfig.DEBUG) UntaggedFilterWarningClient(it) else it
             },
+            privateRouting = familyRouting,
             blockedRelays = {
                 sessionManager
                     .loggedInAccount()

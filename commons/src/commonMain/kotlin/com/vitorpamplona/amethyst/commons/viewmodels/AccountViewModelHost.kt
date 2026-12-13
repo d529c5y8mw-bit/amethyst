@@ -22,6 +22,7 @@ package com.vitorpamplona.amethyst.commons.viewmodels
 
 import com.vitorpamplona.amethyst.commons.audio.AnonymizedResult
 import com.vitorpamplona.amethyst.commons.model.location.DeviceLocation
+import com.vitorpamplona.amethyst.commons.relayClient.PrivateRelayRouting
 import com.vitorpamplona.amethyst.commons.relays.health.RelayHealthStore
 import com.vitorpamplona.amethyst.commons.scheduledposts.ScheduledPostStore
 import com.vitorpamplona.amethyst.commons.service.ai.WritingAssistant
@@ -66,6 +67,7 @@ interface AccountViewModelHost {
     val relayHealth: RelayHealthStore? get() = null
 
     /** Opens sockets for the throwaway clients crawls use (Event Sync, Cashu discovery). */
+    val familyRouting: PrivateRelayRouting? get() = null
     val websocketBuilder: WebsocketBuilder
 
     /** HTTP for LNURL-pay (zaps, invoices, melts), over the clients the app routes payments through. */

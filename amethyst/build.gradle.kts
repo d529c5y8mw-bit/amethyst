@@ -9,12 +9,16 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.androidApplication)
-    alias(libs.plugins.googleServices)
+    alias(libs.plugins.googleServices) apply false
     alias(libs.plugins.jetbrainsComposeCompiler)
     alias(libs.plugins.serialization)
     alias(libs.plugins.googleKsp)
     alias(libs.plugins.androidxBaselineProfile)
 }
+
+val familyMode = providers.gradleProperty("familyMode").isPresent || providers.gradleProperty("familyRelay").isPresent
+// The isolated test package has no Firebase registration.
+if (!familyMode) apply(plugin = "com.google.gms.google-services")
 
 // providers.exec rather than ProcessBuilder: Gradle deprecated starting external processes at
 // configuration time outside its provider API (an error from Gradle 11), and this way the
@@ -88,7 +92,13 @@ android {
             ?: error("tools/arti-build/ANDROID_NDK_VERSION is missing or empty — it pins the NDK that strips src/main/jniLibs")
 
     defaultConfig {
-        applicationId = "com.vitorpamplona.amethyst"
+        // A separate package keeps test accounts, pending events and caches isolated.
+        val familyRelay =
+            providers.gradleProperty("familyRelay").orNull
+                ?.takeIf { familyMode && it.matches(Regex("[a-z0-9.:/-]+")) }.orEmpty()
+        applicationId = if (familyMode) "com.vitorpamplona.amethyst.family" else "com.vitorpamplona.amethyst"
+        buildConfigField("boolean", "FAMILY_MODE", familyMode.toString())
+        buildConfigField("String", "FAMILY_RELAY", "\"$familyRelay\"")
         minSdk =
             libs.versions.android.minSdk
                 .get()

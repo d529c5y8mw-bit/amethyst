@@ -30,3 +30,39 @@ Opt-in Android mode for closed communities. Normal Amethyst behavior must remain
 - BlockedRelayFilteringClient centrally filters subscribe/count/publish/publishRaw but explicitly delegates direct getOrCreateRelay. It is not sufficient as a strict allowlist.
 
 Do not advertise this feature as safe for children until implementation, network tests and server authorization checks pass.
+
+## Current routing prototype
+
+`PrivateRelayRouting` checks an already normalized endpoint. The initial subset
+is a lowercase `wss://` DNS name with at least two labels, an optional port
+(1–65535 without leading zeros) and an empty or root path. Missing or
+unsupported endpoints produce no targets. Onion endpoints stay disabled
+pending Tor enforcement. Validate raw settings before normalization as well,
+so malformed input cannot be silently repaired into a different destination.
+
+### Android test build
+
+Use a disposable test account. Build with
+`./gradlew :amethyst:assembleFdroidDebug -PfamilyMode -PfamilyRelay=wss://family.local/`.
+The address is a placeholder. Either property enables the separate family
+package. Omitting both retains the normal build. With only `-PfamilyMode`
+the family client has no allowed relay. The endpoint is visible in the APK.
+Never include credentials. Clear the test package data before changing servers.
+
+The primary and account clients route REQ, COUNT, publish and raw publish
+through the family policy before applying account blocks. The Android
+WebSocket builder checks the destination before dialing and after HTTP
+rewrites and disables redirects. Direct sockets to other relays are denied.
+Other HTTP clients, media, discovery, push and background traffic still
+need independent checks. This build does not provide full network isolation.
+
+For StartOS, confirm the installed service offers a Nostr relay WebSocket,
+not just an administration page. Use its exact supported WSS endpoint with
+a certificate trusted by the device. Do not disable TLS validation or expose
+the server publicly to work around a connection failure. Test that an
+unauthorized account cannot read or write, even from the local network.
+If the service only offers an onion URL, wait for Tor-only transport support.
+
+## Separate Tor experiment
+
+See [family/README.md](../../family/README.md) for the isolated Android test client, signed invitations and per-recipient encrypted posts. The WSS routing prototype above does not encrypt ordinary Amethyst posts.
