@@ -42,7 +42,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal class Device(
     context: Context,
-) {
+) : Vault {
     private val prefs = context.getSharedPreferences("private-circle", Context.MODE_PRIVATE)
     private val wrappingKey: SecretKey by lazy {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -73,7 +73,7 @@ internal class Device(
         check(prefs.edit().putString(name, encoded).commit())
     }
 
-    private fun read(name: String): ByteArray? {
+    override fun read(name: String): ByteArray? {
         val data = Base64.getDecoder().decode(prefs.getString(name, null) ?: return null)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, wrappingKey, GCMParameterSpec(128, data, 0, 12))
@@ -81,20 +81,27 @@ internal class Device(
         return cipher.doFinal(data, 12, data.size - 12)
     }
 
+    override fun write(
+        name: String,
+        bytes: ByteArray?,
+    ) {
+        if (bytes == null) check(prefs.edit().remove(name).commit()) else save(name, bytes)
+    }
+
     fun identity(): NostrSignerInternal {
         val bytes = read("identity")
         if (bytes != null) return NostrSignerInternal(KeyPair(privKey = bytes))
-        check(!prefs.contains("circle"))
+        check(!prefs.contains("circle") && !prefs.contains("marmot-circle"))
         val pair = KeyPair()
         save("identity", checkNotNull(pair.privKey))
         return NostrSignerInternal(pair)
     }
 
-    fun save(circle: Circle) = save("circle", circle.invite.toJson().toByteArray())
+    fun save(circle: Circle) = save("marmot-circle", circle.invite.toJson().toByteArray())
 
-    fun circle(me: String): Circle? {
-        val json = read("circle")?.decodeToString() ?: return null
-        return Circle.accept(json, Event.fromJson(json).pubKey, me, null)
+    suspend fun circle(me: NostrSignerInternal): Circle? {
+        val json = read("marmot-circle")?.decodeToString() ?: return null
+        return Circle.accept(json, Event.fromJson(json).pubKey, me, null, this, restore = true)
     }
 }
 

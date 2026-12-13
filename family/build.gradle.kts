@@ -32,6 +32,8 @@ tasks.named("preBuild") { dependsOn(artiBridge) }
 
 dependencies {
     implementation(libs.quartz)
+    implementation(libs.marmot)
+    implementation(libs.mls.kmp)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)

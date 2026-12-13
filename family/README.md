@@ -20,49 +20,45 @@ AES-GCM unter einem Android-Keystore-Schlüssel verschlüsselt. Es gibt keinen
 Export und keine Wiederherstellung. Löschen der App-Daten führt zu einer neuen
 Identität. Keine vorhandenen privaten Nostr-Schlüssel eingeben.
 
-## Test mit zwei Geräten
+## Marmot mit Testgeräten prüfen
 
-1. Auf beiden Geräten jeweils den öffentlichen Testschlüssel direkt vergleichen.
-   Im Testrelay müssen die Testkonten nach dessen Regeln schreiben dürfen.
-   Bestehende Rechte auf einem produktiven Server unverändert lassen.
-2. Auf dem ersten Gerät unter „Kreis verwalten“ die WS-Adresse eines
-   Tor-v3-Testrelays und den öffentlichen Hex-Schlüssel des zweiten Geräts
-   eintragen. Der eigene Schlüssel wird automatisch ergänzt. Die Liste signieren.
-3. Die Einladung unter „Kreis und Einladung“ vertraulich weitergeben. Sie
-   enthält die Relay-Adresse und die öffentlichen Schlüssel aller Mitglieder.
-   Auf dem zweiten Gerät den separat geprüften Schlüssel des ersten Geräts
-   und die Einladung einfügen. Die Zwischenablage kann synchronisiert werden.
-4. Auf beiden Geräten über Tor verbinden. Einen erfundenen Text und ein
-   Testbild senden, antworten und erneut verbinden. Eine Bestätigung bedeutet
-   nur, dass das Relay alle Kopien angenommen hat.
-5. Mit einem dritten, fremden Konto den Zugriff prüfen. Lese- und
-   Schreibberechtigung des Relays jeweils separat testen. Beim Ausfall von
-   Tor, nach Neustart und bei Umleitungsversuchen den Netzwerkverkehr
-   kontrollieren. Keine Freigabe ohne echte Gerätetests.
-6. Bei Änderungen zuerst das Senden auf allen Geräten stoppen. Die neue Liste
-   signieren und die Einladung auf jedem verbleibenden Gerät übernehmen.
-   Der Wechsel erfolgt manuell. Ein Gerät mit alter Liste verschlüsselt weiter
-   für alte Empfänger. Frühere Kopien können nicht zurückgerufen werden.
+1. Auf jedem Gastgerät „Neues Marmot-Schlüsselpaket erstellen“ wählen und
+   nur dieses öffentliche Paket vertraulich an die Gruppenleitung übermitteln.
+   Die öffentlichen Schlüssel auf einem zweiten Weg vergleichen.
+2. Auf dem Gerät der Gruppenleitung eine WS-Adresse des Tor-v3-Testrelays
+   und pro Gast ein signiertes JSON-Paket auf einer eigenen Zeile eintragen.
+   Den Wert von pubkey separat prüfen. Die Liste signieren und die erzeugte
+   Einladung vertraulich weitergeben. Sie enthält die Adresse, alle
+   öffentlichen Schlüssel und die verschlüsselten Marmot-Willkommensnachrichten.
+3. Auf jedem Gastgerät den unabhängig geprüften öffentlichen Schlüssel der
+   Gruppenleitung und die Einladung einfügen. Die Zwischenablage kann
+   synchronisiert werden. Alte Einladungen aus dem ersten Prototyp sind ungültig.
+4. Über Tor verbinden, einen erfundenen Beitrag und ein kleines Testfoto
+   senden, antworten, erneut verbinden und beide Geräte neu starten.
+   Eine Bestätigung zeigt die Annahme durch das Relay. Die Zustellung an
+   alle Teilnehmer muss separat geprüft werden.
+5. Mit einem fremden Gerät Lese- und Schreibrechte am Testrelay prüfen.
+   Auch Netzwerkverkehr bei Tor-Ausfall, Umleitung und Neustart kontrollieren.
+   Die temporären Signaturschlüssel von Marmot können mit einer festen
+   Liste erlaubter Autoren kollidieren. Keine produktiven Schutzregeln lockern.
+6. Bei Änderungen zuerst das Senden in der alten Gruppe beenden. Für alle
+   verbleibenden Mitglieder frische Pakete besorgen, eine neue Gruppe erstellen
+   und überall die neue Einladung übernehmen. Alte Geräte können weiterhin
+   Nachrichten in der alten Gruppe senden und lesen.
 
-## Protokoll und Grenzen
+## Grenzen
 
-Der Prototyp verwendet ein eigenes Nachrichtenformat mit signierter Einladung
-(Kind 8751, außerhalb des Relays) und signierten Einzelkopien (Kind 8752).
-Er ist kein allgemeiner NIP-17-Client. Quartz übernimmt NIP-44 und die
-Signaturen. Der verschlüsselte Inhalt bindet die Einladung, Absender,
-Empfänger, Zeit, Beitragskennung, Antwortbezug, JPEG und Text. Das Relay
-sieht öffentliche Schlüssel, Zeitpunkte, Größen und Kommunikationsbeziehungen.
-Es gibt keine Forward Secrecy. Eine Kompromittierung der langfristigen
-Schlüssel kann auch alte Inhalte betreffen. Das Format ist nicht unabhängig
-sicherheitsgeprüft.
+Das Familienlabor verwendet Marmot 3.5.0 und MLS 1.6.0. Pro Beitrag wird ein
+Gruppenereignis vom Typ 445 versendet. Der Relay-Betreiber sieht unter anderem
+Gruppenkennung, Zeitpunkt und Größe. Die lokale Einladung vom Typ 8751 und
+das Textformat für Foto und Antwort sind projektspezifisch. Ein direkter
+Austausch mit anderen Clients wurde nicht geprüft. Alte Nachrichten vom Typ
+8752 werden nicht übernommen. Keine automatische Entfernung oder Migration.
 
-Bis zu zwölf Konten, 3000 Textbytes und 30000 JPEG-Bytes pro Beitrag.
-Fotos werden neu kodiert und direkt mitverschlüsselt. Der Verlauf enthält
-höchstens 80 Einträge und wird beim Verbinden vom Relay geladen.
-Keine externe Vorschau, kein Medienserver, keine Hintergrundzustellung.
-Der StartOS-Endpunkt muss das WebSocket-Protokoll über Tor anbieten.
-Akzeptiert werden nur WS-Adressen mit der Form eines v3-Onion-Namens und
-optionalem Port. Arti muss die Adresse validieren und erreichen können.
-Ein lokaler SOCKS-Test allein belegt keine funktionsfähige Tor-Verbindung.
-Die Schnittstelle erlaubt NIP-42-Challenges, erzwingt aber keine Rechte
-auf dem Server. Amber und die Übernahme bestehender Konten sind nicht integriert.
+Zwei bis zwölf Geräte, bis zu 3000 Textbytes und 30000 JPEG-Bytes pro Beitrag.
+Der Verlauf hält höchstens 80 Einträge im Arbeitsspeicher. Bereits gelesene
+Nachrichten werden nach Prozessende nicht aus einem lokalen Archiv geladen.
+Die App speichert MLS-Zustand und Schlüsselpakete verschlüsselt über den
+Android Keystore. Sichere Löschung alter Zustände, Wiederanlauf nach Abstürzen,
+Schutz gegen Zurücksetzen, Android-Netzwerkverkehr und echte Tor-Verbindungen
+sind noch zu prüfen. Keine geprüfte Freigabe für persönliche Daten.

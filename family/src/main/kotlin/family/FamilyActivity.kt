@@ -82,7 +82,7 @@ class FamilyActivity : Activity() {
         status.text = "Geräteschlüssel wird geöffnet …"
         work {
             val local = device.identity()
-            val saved = device.circle(local.pubKey)
+            val saved = device.circle(local)
             ui {
                 signer = local
                 circle = saved
@@ -173,18 +173,22 @@ class FamilyActivity : Activity() {
         if (current != null) button("Zurück") { home(current) }
         label("Mein öffentlicher Testschlüssel · nur direkt mit der Familie austauschen")
         label(signer.pubKey, size = 14f).setTextIsSelectable(true)
+        if (current == null || current.invite.pubKey != signer.pubKey) {
+            label("Für die Einladung das öffentliche Marmot-Paket direkt an die einladende Person geben. Beide öffentlichen Schlüssel separat vergleichen.")
+            val packet = label("", size = 13f)
+            packet.setTextIsSelectable(true)
+            button("Neues Marmot-Schlüsselpaket erstellen") {
+                work {
+                    val json = Circle.packageFor(signer, device)
+                    ui { packet.text = json }
+                }
+            }
+        }
         if (current == null || current.invite.pubKey == signer.pubKey) {
             label("Kreis verwalten", size = 21f)
             val relay = field("StartOS · ws://…onion", current?.url.orEmpty())
-            val guests =
-                field(
-                    "Öffentliche Hex-Schlüssel · einer pro Zeile",
-                    current
-                        ?.members
-                        ?.filterNot { it == signer.pubKey }
-                        ?.joinToString("\n")
-                        .orEmpty(),
-                )
+            label("Für jedes Mitglied ein frisches, signiertes Marmot-Paket einfügen. Das Feld pubkey mit dem separat erhaltenen Schlüssel vergleichen.")
+            val guests = field("Marmot-Pakete · ein JSON pro Zeile")
             label("Jede neue Liste beginnt einen leeren Verlauf. Alle verbleibenden Mitglieder müssen die neue Einladung übernehmen.")
             button("Liste signieren und übernehmen") {
                 val url = relay.text.toString().trim()
@@ -193,7 +197,7 @@ class FamilyActivity : Activity() {
                         .lines()
                         .map { it.trim() }
                         .filter { it.isNotEmpty() }
-                work { install(Circle.create(signer, url, keys, current)) }
+                work { install(Circle.create(signer, url, keys, current, device)) }
             }
             if (current != null) {
                 label("Einladung · enthält die Adresse und alle öffentlichen Schlüssel. Nur vertraulich weitergeben.")
@@ -209,7 +213,7 @@ class FamilyActivity : Activity() {
             button("Prüfen und beitreten") {
                 val json = invite.text.toString().trim()
                 val expected = owner.text.toString().trim()
-                work { install(Circle.accept(json, expected, signer.pubKey, current)) }
+                work { install(Circle.accept(json, expected, signer, current, device)) }
             }
         }
     }
@@ -263,6 +267,10 @@ class FamilyActivity : Activity() {
         post.isEnabled = false
         feed = column()
         root.addView(feed)
+        work {
+            val recent = active.entries.values.sortedByDescending { it.time }
+            ui { render(recent) }
+        }
     }
 
     private fun start(active: Circle) {
@@ -307,7 +315,7 @@ class FamilyActivity : Activity() {
             work {
                 if (generation != connectionVersion) return@work
                 val result = current.receive(text, webSocket::send)
-                val items = if (result == "feed") current.feed else emptyList()
+                val items = if (result == "feed" || result == "confirmed") current.feed else emptyList()
                 ui {
                     if (generation != connectionVersion) return@ui
                     when (result) {
@@ -316,7 +324,8 @@ class FamilyActivity : Activity() {
                         }
 
                         "confirmed" -> {
-                            status.text = "Relay hat alle Kopien angenommen."
+                            render(items)
+                            status.text = "Relay hat die Marmot-Nachricht angenommen."
                             val draft = sentDraft
                             if (draft != null && draft.first == message.text.toString() && draft.second === photo && draft.third == reply) {
                                 message.text.clear()
@@ -329,7 +338,7 @@ class FamilyActivity : Activity() {
                         }
 
                         "rejected" -> {
-                            status.text = "Mindestens eine Kopie abgelehnt. Relay-Rechte prüfen und neu verbinden."
+                            status.text = "Marmot-Nachricht abgelehnt. Relay-Rechte prüfen und neu verbinden."
                         }
 
                         "restricted" -> {

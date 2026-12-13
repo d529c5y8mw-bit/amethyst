@@ -70,15 +70,20 @@ class Session(
         require(signer.pubKey in circle.members)
     }
 
-    private var failed = false
+    private var outgoing: Entry? = null
     private var challenge: String? = null
     private var authId: String? = null
     private val pending = mutableSetOf<String>()
     private val accepted = mutableSetOf<String>()
-    private val entries = linkedMapOf<String, Entry>()
+    private val entries = circle.entries
     val feed get() = entries.values.sortedByDescending { it.time }
 
-    fun subscription() = """["REQ","family",{"kinds":[$POST],"#p":["${signer.pubKey}"],"limit":80}]"""
+    fun subscription() = circle.subscription()
+
+    private fun remember(entry: Entry) {
+        entries[entry.author + entry.id] = entry
+        if (entries.size > 80) entries.remove(entries.values.minBy { it.time }.let { it.author + it.id })
+    }
 
     suspend fun publish(
         text: String,
@@ -87,12 +92,10 @@ class Session(
         send: (String) -> Boolean,
     ) {
         check(pending.isEmpty())
-        failed = false
-        val batch = circle.encrypt(signer, text, photo, reply)
-        for (event in batch) {
-            check(send("""["EVENT",${event.toJson()}]"""))
-            pending.add(event.id)
-        }
+        val (event, entry) = circle.encrypt(text, photo, reply)
+        check(send("""["EVENT",${event.toJson()}]"""))
+        outgoing = entry
+        pending.add(event.id)
     }
 
     suspend fun receive(
@@ -110,9 +113,11 @@ class Session(
                         return if (frame[2].toString() == "true" && send(subscription())) null else "restricted"
                     }
                     if (!pending.remove(id)) return null
-                    if (frame[2].toString() != "true") failed = true
-                    if (failed) return "rejected"
-                    return if (pending.isEmpty()) "confirmed" else null
+                    val own = outgoing ?: return null
+                    outgoing = null
+                    if (frame[2].toString() != "true") return "rejected"
+                    remember(own)
+                    return "confirmed"
                 }
 
                 "AUTH" -> {
@@ -138,14 +143,13 @@ class Session(
                     if (frame[1].jsonPrimitive.content != "family") return null
                     val event = Event.fromJson(frame[2].toString())
                     if (event.id in accepted) return null
-                    val entry = circle.decrypt(signer, event)
+                    val entry = circle.decrypt(event)
                     if (entry.time > System.currentTimeMillis() / 1000 + 300) return null
                     if (accepted.size >= 512) accepted.remove(accepted.first())
                     accepted.add(event.id)
                     val key = entry.author + entry.id
                     if (key in entries) return null
-                    entries[key] = entry
-                    if (entries.size > 80) entries.remove(entries.values.minBy { it.time }.let { it.author + it.id })
+                    remember(entry)
                     return "feed"
                 }
             }

@@ -65,4 +65,4 @@ If the service only offers an onion URL, wait for Tor-only transport support.
 
 ## Separate Tor experiment
 
-See [family/README.md](../../family/README.md) for the isolated Android test client, signed invitations and per-recipient encrypted posts. The WSS routing prototype above does not encrypt ordinary Amethyst posts.
+See [family/README.md](../../family/README.md) for the isolated Android test client, signed invitations and Marmot MLS group posts. The WSS routing prototype above does not encrypt ordinary Amethyst posts.

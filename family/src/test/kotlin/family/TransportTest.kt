@@ -45,7 +45,9 @@ class TransportTest {
     private val receiver = NostrSignerInternal(KeyPair())
     private val url = "ws://" + "a".repeat(55) + "d.onion"
 
-    private suspend fun circle() = Circle.create(sender, url, listOf(receiver.pubKey), null)
+    private val vault = TestVault()
+
+    private suspend fun circle() = Circle.create(sender, url, listOf(Circle.packageFor(receiver, vault)), null, TestVault())
 
     @Test fun socksReceivesAnUnresolvedOnionName() {
         val group = runBlocking { circle() }
@@ -85,14 +87,14 @@ class TransportTest {
         assertTrue(runCatching { torClient(0) }.isFailure)
     }
 
-    @Test fun authenticatedFeedAndPartialFailure() =
+    @Test fun authenticatedGroupFeedAndRejection() =
         runBlocking {
             val circle = circle()
             val session = Session(circle, sender)
-            val inbox = Session(circle, receiver)
+            val inbox = Session(Circle.accept(circle.invite.toJson(), sender.pubKey, receiver, null, vault), receiver)
             val sent = mutableListOf<String>()
             session.publish("geheim", null, "", sent::add)
-            assertEquals(2, sent.size)
+            assertEquals(1, sent.size)
             assertFalse(sent.joinToString().contains("geheim"))
             for ((i, frame) in sent.withIndex()) {
                 val event = Event.fromJson(Json.parseToJsonElement(frame).jsonArray[1].toString())
@@ -102,8 +104,21 @@ class TransportTest {
                 assertEquals("rejected", session.receive("""["OK","${event.id}",${i == 1},""]"""))
             }
             assertEquals("geheim", inbox.feed.single().text)
+            assertTrue(session.feed.isEmpty())
             assertNull(inbox.receive("bad"))
             assertNull(inbox.receive("""["EVENT","family",{}]"""))
+        }
+
+    @Test fun confirmedPostSurvivesReconnectWithoutReplayingMls() =
+        runBlocking {
+            val group = circle()
+            val session = Session(group, sender)
+            val sent = mutableListOf<String>()
+            assertTrue(session.subscription().contains(group.id))
+            session.publish("hello", null, "", sent::add)
+            val wire = Event.fromJson(Json.parseToJsonElement(sent.single()).jsonArray[1].toString())
+            assertEquals("confirmed", session.receive("""["OK","${wire.id}",true,""]"""))
+            assertEquals("hello", Session(group, sender).feed.single().text)
         }
 
     @Test fun challengeIsSignedOnlyForConfiguredRelay() =
